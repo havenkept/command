@@ -7281,7 +7281,8 @@ var EM_SEQ={
   'kit-link':{name:'Temperature Gauge Kit link',grp:'After a purchase',lab:'buyer',start:'Sent when a $97 kit buyer asks for their private kit link'},
   'quiz-outline-maker':{name:'Quiz Outline Maker',grp:'Other',lab:'other',start:'Starts when someone uses the Quiz Outline Maker'},
   'broadcast-training':{name:'Training invite (Nov 20)',grp:'Broadcasts',lab:'other',start:'One-time email to past Scorecard takers inviting them to the free training'},
-  'swap-business-growth-party':{name:'Freebie swap (Business Growth Party)',grp:'Broadcasts',lab:'other',start:'One-time email to people from the Business Growth Party freebie swap'}
+  'swap-business-growth-party':{name:'Freebie swap (Business Growth Party)',grp:'Broadcasts',lab:'other',start:'One-time email to people from the Business Growth Party freebie swap'},
+  'mailerlite-import':{name:'Only in MailerLite (no emails yet)',grp:'Other',lab:'other',start:'Joined MailerLite directly (most likely the Nov 2026 freebie swap) and never got an email. Imported 28 Nov 2026 so they show here.'}
 };
 var EM_LAB={warm:['Warm','em-p-warm'],hot:['Hot','em-p-hot'],browsing:['Browsing','em-p-brow'],buyer:['Buyer','em-p-buy'],other:['Lead','em-p-off']};
 var EM_PH={first_name:'first name',lead_magnet_name:'lead magnet name',score:'score',result_type:'result type',gap1:'biggest gap',fix1:'its fix',gap2:'2nd gap',fix2:'2nd fix',gap3:'3rd gap',fix3:'3rd fix',draft_questions:'draft questions',session_key:'Scorecard key',kit_url:'their Fix Kit',fixkit_url:'Fix Kit link',f100_url:'First 100 Leads link',planner_url:'Planner link',dashboard_url:'dashboard link',items:'items',items_verb:'is/are',temp_label:'their temperature',fix:'#1 fix',others:'other findings',goods:'what\'s working',training_url:'training link',checkout_url:'$497 checkout link',chapter_num:'chapter number',chapter_name:'chapter name',chapters_left:'chapters left'};
@@ -7306,11 +7307,12 @@ async function emLoad(force){
       sbRequest('GET','email_events?select=resend_id,type&type=in.(opened,clicked)&resend_id=not.is.null&limit=20000'),
       sbRequest('POST','rpc/em_results_info',{}),
       sbRequest('GET','lead_temps?select=email,temp,why,updated_at'),
-      sbRequest('GET','email_pauses?select=email,until')
+      sbRequest('GET','email_pauses?select=email,until'),
+      sbRequest('GET','tool_leads?select=id,email,name,created_at,meta&source=eq.mailerlite-import')
     ]);
     EM.pauses={};(r[7]||[]).forEach(function(x){if(new Date(x.until)>new Date())EM.pauses[String(x.email).toLowerCase()]=x.until;});
     if(!r[0]){box.innerHTML='<div class="em-empty"><h3>Couldn\'t load emails</h3><p>'+esc(_sbLastError||'Sign in on the Data Sync page first.')+'</p></div>';return;}
-    EM.steps=r[0]||[];EM.queue=r[1]||[];EM.unsubs=r[2]||[];EM.events=r[3]||[];EM.opens={};EM.clicks={};(r[4]||[]).forEach(function(e){(e.type==='opened'?EM.opens:EM.clicks)[e.resend_id]=1;});EM.status={};EM.sales=[];if(r[5]){(r[5].status||[]).forEach(function(s){EM.status[String(s.email).toLowerCase()]=s.st||{};});EM.sales=(r[5].sales||[]).filter(function(s){return EM.showTests||!emIsTest(s);});}EM.live={};(r[6]||[]).forEach(function(x){EM.live[String(x.email).toLowerCase()]=x;});EM.loaded=true;
+    EM.steps=r[0]||[];EM.queue=(r[1]||[]).concat((r[8]||[]).filter(function(l){var e=String(l.email).toLowerCase();return !(r[1]||[]).some(function(q){return String(q.email).toLowerCase()===e;});}).map(function(l){return {id:'ml-'+l.id,email:l.email,name:l.name,sequence:'mailerlite-import',step:0,send_at:null,status:'imported',sent_at:null,created_at:l.created_at,error:null,meta:l.meta||{},resend_id:null};}));EM.unsubs=r[2]||[];EM.events=r[3]||[];EM.opens={};EM.clicks={};(r[4]||[]).forEach(function(e){(e.type==='opened'?EM.opens:EM.clicks)[e.resend_id]=1;});EM.status={};EM.sales=[];if(r[5]){(r[5].status||[]).forEach(function(s){EM.status[String(s.email).toLowerCase()]=s.st||{};});EM.sales=(r[5].sales||[]).filter(function(s){return EM.showTests||!emIsTest(s);});}EM.live={};(r[6]||[]).forEach(function(x){EM.live[String(x.email).toLowerCase()]=x;});EM.loaded=true;
     if(!EM_SEQ[EM.seq]&&EM.steps[0])EM.seq=EM.steps[0].sequence;
   }
   emRender();
@@ -7753,9 +7755,10 @@ function emSubPane(rows){
     h+='<tr class="em-click" onclick="emOpenSub('+i+')"><td><b>'+esc(x.email)+'</b>'+(sub?'<br><span class="em-sub2">'+esc(sub)+'</span>':'')+'</td>'
       +'<td data-label="Temp">'+(function(){var ti=emTemp({meta:m,sequence:x.seq,email:x.email});return ti>=0?'<span class="em-dot" style="background:'+EM_TC[ti]+'"></span>'+EM_T[ti]:'<span class="em-pill '+lab[1]+'">'+lab[0]+'</span>';})()+'</td>'
       +'<td data-label="Training">'+(function(){var st=EM.status[String(x.email).toLowerCase()];return st&&st.state?esc(EM_TRAIN[st.state]||st.state)+(st.state==='training_started'&&st.max_screen?' (screen '+st.max_screen+')':''):'<span class="em-sub2">—</span>';})()+'</td><td data-label="Sequence">'+esc(emName(x.seq))+'</td>'
-      +'<td>'+(x.stopped?'<span class="em-pill em-p-off">Unsubscribed</span>':'<span class="em-bar"><i style="width:'+Math.round(x.sent/x.total*100)+'%"></i></span>'+(x.sent>=x.total?'Done':x.sent+' of '+x.total))+'</td>'
+      +'<td>'+(x.seq==='mailerlite-import'?'<span class="em-pill em-p-off">No emails yet</span>':x.stopped?'<span class="em-pill em-p-off">Unsubscribed</span>':'<span class="em-bar"><i style="width:'+Math.round(x.sent/x.total*100)+'%"></i></span>'+(x.sent>=x.total?'Done':x.sent+' of '+x.total))+'</td>'
       +'<td>'+(x.next?emDate(x.next):'None')+'</td><td>'+emDate(x.joined)+'</td></tr>';
-    if(EM.openSub===k){
+    if(EM.openSub===k&&x.seq==='mailerlite-import'){h+='<tr class="em-detail"><td colspan="7">Joined MailerLite on '+emDate(x.joined)+' ('+esc((x.meta&&x.meta.likely_origin)||'source unknown')+'). Has never been sent an email.</td></tr>';}
+    else if(EM.openSub===k){
       var steps=emSteps(x.seq);
       h+='<tr class="em-detail"><td colspan="7"><ol>'+x.rows.slice().sort(function(a,b){return a.step-b.step;}).map(function(r){
         var st=steps.find(function(s){return s.step===r.step;});
