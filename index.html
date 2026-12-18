@@ -7282,6 +7282,7 @@ var EM_SEQ={
   'quiz-outline-maker':{name:'Quiz Outline Maker',grp:'Other',lab:'other',start:'Starts when someone uses the Quiz Outline Maker'},
   'broadcast-training':{name:'Training invite (Nov 20)',grp:'Broadcasts',lab:'other',start:'One-time email to past Scorecard takers inviting them to the free training'},
   'swap-business-growth-party':{name:'Freebie swap (Business Growth Party)',grp:'Broadcasts',lab:'other',start:'One-time email to people from the Business Growth Party freebie swap'},
+  'free-planner':{name:'Free Daily Planner welcome',grp:'Free Daily Planner',lab:'other',start:'Sent by MailerLite when someone signs up for the free Daily Planner. Copied here every 15 minutes, so edit these emails in MailerLite (changes made here get overwritten).'},
   'mailerlite-import':{name:'Only in MailerLite (no emails yet)',grp:'Other',lab:'other',start:'Joined MailerLite directly (most likely the Nov 2026 freebie swap) and never got an email. Imported 28 Nov 2026 so they show here.'}
 };
 var EM_LAB={warm:['Warm','em-p-warm'],hot:['Hot','em-p-hot'],browsing:['Browsing','em-p-brow'],buyer:['Buyer','em-p-buy'],other:['Lead','em-p-off']};
@@ -7363,7 +7364,7 @@ function emTemp(r){var lv=EM.live&&r.email&&EM.live[String(r.email).toLowerCase(
   if(i<0){var lab=(EM_SEQ[r.sequence]||{}).lab;i={browsing:1,warm:2,hot:3}[lab];if(i==null)i=-1;}
   return i;}
 function emAuditNext(st){var n={training_none:1,training_started:2,training_finished:3,checkout_no_buy:4}[st&&st.state];return n==null?null:n;}
-var EM_MAPS={audit:'Lead Magnet Audit',scorecard:'Scorecard',purchase:'After a purchase',broadcast:'Broadcasts',other:'Other'};
+var EM_MAPS={audit:'Lead Magnet Audit',scorecard:'Scorecard',planner:'Free Daily Planner',purchase:'After a purchase',broadcast:'Broadcasts',other:'Other'};
 function emModeBar(){return '<div class="em-mode"><button class="'+(EM.resMode!=='map'?'on':'')+'" onclick="EM.resMode=\'table\';emRender()">📊 Table</button><button class="'+(EM.resMode==='map'?'on':'')+'" onclick="EM.resMode=\'map\';emRender()">🗺️ Map</button>'+(EM.resMode==='map'?'<select class="em-mpick" onchange="EM.mapSeq=this.value;emRender()">'+Object.keys(EM_MAPS).map(function(k){return '<option value="'+k+'"'+((EM.mapSeq||'audit')===k?' selected':'')+'>'+EM_MAPS[k]+'</option>';}).join('')+'</select>':'')+'</div>';}
 function emRuleOk(rule,st){if(!rule)return true;if(!st)return false;if(st.bought)return false;return String(rule).split('+').every(function(p){p=p.trim();if(p==='not_bought')return true;if(p.indexOf('path_')===0)return String(st.path||'')===p.slice(5);return st.state===p;});}
 function emMapEdit(step){EM.tab='seq';EM.seq='audit';EM.open=null;emRender();emToggle(step);setTimeout(function(){var el=document.querySelector('#em-body .em-step .em-edit, #em-body .em-edit');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});},80);}
@@ -7410,9 +7411,10 @@ function emMapGeneric(kind){
   function mk(list){return list.map(function(s,i){return [s,emName(s),pal[i%pal.length]];});}
   var cfg={
     scorecard:{start:'Someone finishes the Scorecard and gives their email',cols:[['lab-hot','Hot','#D8714A'],['lab-warm','Warm','#E2B94F'],['lab-browsing','Browsing','#4F86C9']]},
+    planner:{start:'Someone signs up for the free Daily Planner (emails sent by MailerLite)',cols:[['free-planner','Welcome emails','#9A6FB0']]},
     purchase:{start:'Someone buys',cols:mk(BUY)},
     broadcast:{start:'Sent once to a list',cols:mk(Object.keys(all).filter(function(s){return /^(broadcast|swap|weekly)-/.test(s);}).sort())},
-    other:{start:'Other emails',cols:mk(Object.keys(all).filter(function(s){return !/^(audit|lab-|broadcast-|swap-|weekly-)/.test(s)&&BUY.indexOf(s)<0&&['quiz-outline-maker','draft-1-browsing-email','draft-3-hot-email','draft-7-raised-hand'].indexOf(s)<0;}).sort())}
+    other:{start:'Other emails',cols:mk(Object.keys(all).filter(function(s){return !/^(audit|lab-|broadcast-|swap-|weekly-|free-planner$)/.test(s)&&BUY.indexOf(s)<0&&['quiz-outline-maker','draft-1-browsing-email','draft-3-hot-email','draft-7-raised-hand'].indexOf(s)<0;}).sort())}
   }[kind];
   if(!cfg)return '';
   var cols=cfg.cols.filter(function(c){return emSteps(c[0]).length;});
