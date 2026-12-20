@@ -521,6 +521,24 @@ input[type=date],input[type=month],select{max-width:100%;min-width:0;}
 .fa-tm{flex:none;margin-left:auto;color:var(--muted);font-size:11px;white-space:nowrap;padding-left:8px}
 .fa-row.money{background:var(--sage-light)}
 .fa-row.win .fa-what{color:var(--charcoal);font-weight:500}
+
+.ph-banner{display:flex;gap:14px;align-items:center;border-radius:12px;padding:16px 18px;margin-bottom:16px;border:1px solid var(--border)}
+.ph-banner.ok{background:#EEF5EE;border-color:#CFE2CF}.ph-banner.warn{background:#FBF1E2;border-color:#EBD3A8}.ph-banner.bad{background:#F8E6E6;border-color:#E7C2C2}
+.ph-banner b{font-size:15px}.ph-banner span{font-size:12.5px;color:var(--muted)}
+.ph-dot{width:12px;height:12px;border-radius:50%;flex:none}.ok .ph-dot{background:#5E8A63}.warn .ph-dot{background:#C08A2E}.bad .ph-dot{background:#A8392B}
+.ph-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.ph-sec{font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);margin:18px 0 8px}
+.ph-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--warm-white);border:1px solid var(--border-light);border-radius:10px;padding:10px 14px;margin-bottom:8px}
+.ph-kind{font-size:10.5px;letter-spacing:.8px;text-transform:uppercase;border-radius:20px;padding:2px 9px;white-space:nowrap}
+.ph-kind.error,.ph-kind.sync_mismatch{background:#F8E6E6;color:#8C2F24}.ph-kind.sync_fail{background:#FBF1E2;color:#8A5B12}.ph-kind.sync_conflict{background:#EEE8F4;color:#5C4568}
+.ph-msg{font-size:13px;overflow-wrap:anywhere}.ph-meta{font-size:11.5px;color:var(--muted);margin-top:2px}
+.ph-n{font-family:var(--font-serif);font-size:22px;text-align:right;line-height:1}.ph-n small{display:block;font-family:inherit;font-size:10.5px;color:var(--muted)}
+.ph-bars{display:flex;gap:4px;align-items:flex-end;height:70px;background:var(--warm-white);border:1px solid var(--border-light);border-radius:10px;padding:10px 12px}
+.ph-bar{flex:1;background:#B9C9B9;border-radius:3px 3px 0 0;min-height:2px}.ph-bar.zero{background:#E5DCCB}
+.ph-bars-l{display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);margin-top:4px}
+.ph-tog{font-size:12px!important;color:var(--muted)!important;display:inline-flex!important;gap:6px;align-items:center;margin:0 0 12px!important;cursor:pointer;text-transform:none!important;letter-spacing:0!important;width:auto!important}
+.ph-tog input{width:auto!important;margin:0}
+@media (max-width:600px){.ph-row{grid-template-columns:minmax(0,1fr) auto}.ph-row .ph-kind{grid-column:1/-1;justify-self:start}}
 </style>
 </head><body>
 
@@ -989,6 +1007,14 @@ input[type=date],input[type=month],select{max-width:100%;min-width:0;}
 </div>
 
 <!-- KNOWN ISSUES -->
+<div id="page-health" class="page">
+  <div class="page-header">
+    <div><div class="page-title">Planner Health</div><div class="page-sub">Problems the planners report on their own: errors, sync failures, clashes and damaged copies. Nothing buyers write is ever sent.</div></div>
+    <button class="btn-ghost" style="margin-left:auto;" onclick="phLoad(true)" data-tip="Fetch the latest from Supabase">&#8635; Refresh</button>
+  </div>
+  <div id="ph-body"></div>
+</div>
+
 <div id="page-knownissues" class="page">
   <div class="page-header">
     <div><div class="page-title">Known Issues</div><div class="page-sub">Recurring bug classes — check a new planner against these before shipping</div></div>
@@ -1464,6 +1490,7 @@ var DEFAULT_WORKFLOW_STEPS=[
   {id:'wf16',label:'Publish',phase:'Launch'}
 ];
 var ICONS={
+  pulse:'<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
   tool:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
   alertCircle:'<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>',
   home:'<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
@@ -1531,6 +1558,7 @@ var NAV_ITEMS=[
   {id:'upload',icon:'uploadCloud',label:'Upload Zone'},
   {id:'handoffs',icon:'handoff',label:'Pending Handoffs'},
   {id:'knownissues',icon:'flagShield',label:'Known Issues'},
+  {id:'health',icon:'pulse',label:'Planner Health'},
   {id:'pins',icon:'pin',label:'Pins'},
   {id:'pinstudio',icon:'penTool',label:'Pin Studio'},
   {id:'colors',icon:'droplet',label:'Colors'},
@@ -1547,7 +1575,7 @@ var NAV_ITEMS=[
 var MOBILE_PRIMARY=['dashboard','products','testing','notes'];
 var NAV_SECTIONS=[
   {id:'build',    label:'Build',     items:['products','pipeline','matrix','orders','calendar']},
-  {id:'quality',  label:'Quality',   items:['testing','knownissues','handoffs']},
+  {id:'quality',  label:'Quality',   items:['testing','knownissues','health','handoffs']},
   {id:'growth',   label:'Growth',    items:['leadstats','etsy','emails','pins','pinstudio','competitors']},
   {id:'plan',     label:'Planning',  items:['ideas']},
   {id:'reference',label:'Reference', items:['standing-rules','notes','buildlog','websites','colors']},
@@ -2102,6 +2130,7 @@ function showPage(id,el){
   if(id==='pinstudio')psRender();
   if(id==='emails')emLoad();
   if(id==='leadstats')lmLoad();
+  if(id==='health')phLoad();
 }
 function initUI(){
   renderDashboard();renderProducts();renderPipelineBoard();renderMatrix();renderOrders();renderCalendar();renderNotes();renderStandingRules();renderBuildLog();renderBuildStamp();renderCompetitors();renderEtsy();renderIdeas();renderWebsites();renderTesting();renderColorReference();runColorCheck();renderUploadZone();renderHandoffs();renderKnownIssues();renderPins();psInit();applyDarkMode();
@@ -6105,6 +6134,48 @@ function renderKnownIssues(){
       +'<div style="display:flex;gap:6px;flex-wrap:wrap;">'+(chips||'<span style="font-size:11.5px;color:var(--muted);font-style:italic;">Add products to check them against this issue.</span>')+'</div>'
     +'</div>';
   }).join('');
+}
+
+// ===== PLANNER HEALTH (Dec 19) =====
+// Reads planner_health: what the planners report on their own. No buyer content is ever in it.
+var _ph={rows:null,test:false};
+var PH_KIND={error:'Error',sync_fail:'Sync failed',sync_conflict:'Clash between devices',sync_mismatch:'Damaged copy refused'};
+function phEsc(t){return String(t==null?'':t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function phAgo(t){var s=(Date.now()-new Date(t).getTime())/1000;if(s<90)return 'just now';var m=Math.round(s/60);if(m<60)return m+' min ago';var h=Math.round(m/60);if(h<36)return h+' h ago';return Math.round(h/24)+' days ago';}
+async function phLoad(force){
+  var el=document.getElementById('ph-body');if(!el)return;
+  if(!supabaseEnabled()){el.innerHTML='<div class="ki-card">Sign in to Supabase (Data Sync page) to see planner health.</div>';return;}
+  if(_ph.rows&&!force){phRender();return;}
+  el.innerHTML='<div class="ki-card" style="color:var(--muted)">Loading…</div>';
+  var since=new Date(Date.now()-30*864e5).toISOString();
+  var rows=await sbRequest('GET','/planner_health?select=at,planner,version,kind,msg,n&at=gte.'+encodeURIComponent(since)+'&order=at.desc&limit=5000');
+  if(rows===null){el.innerHTML='<div class="ki-card">Couldn\'t load: '+phEsc(_sbLastError||'')+'</div>';return;}
+  _ph.rows=rows;phRender();
+}
+function phRender(){
+  var el=document.getElementById('ph-body');if(!el)return;
+  var all=_ph.rows||[],rows=all.filter(function(r){return _ph.test||(r.planner.indexOf('test:')!==0&&r.kind!=='test');});
+  var wk=Date.now()-7*864e5,probs=rows.filter(function(r){return PH_KIND[r.kind];}),wkProbs=probs.filter(function(r){return new Date(r.at).getTime()>=wk;});
+  var mism=wkProbs.filter(function(r){return r.kind==='sync_mismatch';}).length,fails=wkProbs.filter(function(r){return r.kind!=='error';}).length;
+  var days=[],okBy={};rows.forEach(function(r){if(r.kind==='sync_ok'){okBy[r.msg]=(okBy[r.msg]||0)+(r.n||0);}});
+  for(var i=13;i>=1;i--){var d=new Date(Date.now()-i*864e5).toISOString().slice(0,10);days.push({d:d,n:okBy[d]||0});}
+  var okWeek=days.slice(-7).reduce(function(a,b){return a+b.n;},0),mx=Math.max(1,Math.max.apply(null,days.map(function(x){return x.n;})));
+  var cls,head,sub;
+  if(mism){cls='bad';head='A damaged copy was refused';sub='The planner kept the buyer\'s own data safe, but something is corrupting copies on the way. Ask Claude to look.';}
+  else if(wkProbs.length){cls='warn';head=wkProbs.length+' problem report'+(wkProbs.length>1?'s':'')+' this week';sub='See the list below. One-offs are normal; the same message again and again is not.';}
+  else if(!okWeek){cls='warn';head='No problems, but also no good syncs reported this week';sub='Quiet can mean nobody synced, or that reports aren\'t arriving. Worth a check if buyers have sync on.';}
+  else{cls='ok';head='All clear this week';sub=okWeek+' good sync'+(okWeek>1?'s':'')+' reported and no problems.';}
+  var g={};probs.forEach(function(r){var k=r.kind+'|'+r.msg+'|'+r.planner;if(!g[k])g[k]={kind:r.kind,msg:r.msg,planner:r.planner,versions:{},n:0,last:r.at,first:r.at};var x=g[k];x.n+=(r.n||1);x.versions[r.version]=1;if(r.at>x.last)x.last=r.at;if(r.at<x.first)x.first=r.at;});
+  var groups=Object.keys(g).map(function(k){return g[k];}).sort(function(a,b){return a.last<b.last?1:-1;});
+  var stat=function(l,v){return '<div class="stat-card"><div><div class="stat-label">'+l+'</div><div class="stat-value">'+v+'</div></div></div>';};
+  var msgOf=function(x){ if(x.kind==='sync_conflict')return x.msg==='this device'?'Both devices changed. Kept a spare copy of this device\'s version.':'Both devices changed. Kept a spare copy of the other device\'s version.'; return x.msg||'(no message)'; };
+  el.innerHTML='<div class="ph-banner '+cls+'"><span class="ph-dot"></span><div><b>'+phEsc(head)+'</b><br><span>'+phEsc(sub)+'</span></div></div>'+
+    '<div class="ph-stats">'+stat('Problems, 7 days',wkProbs.length)+stat('Sync problems, 7 days',fails)+stat('Good syncs, 7 days',okWeek)+stat('Damaged copies refused',mism)+'</div>'+
+    '<label class="ph-tog"><input type="checkbox" '+(_ph.test?'checked':'')+' onchange="_ph.test=this.checked;phRender()"> Include my test pages</label>'+
+    '<div class="ph-sec">Good syncs per day, last 2 weeks</div><div class="ph-bars">'+days.map(function(x){return '<div class="ph-bar'+(x.n?'':' zero')+'" style="height:'+Math.max(4,Math.round(x.n/mx*100))+'%" title="'+x.d+': '+x.n+'"></div>';}).join('')+'</div>'+
+    '<div class="ph-bars-l"><span>'+days[0].d.slice(5)+'</span><span>yesterday</span></div>'+
+    '<div class="ph-sec">Problems, last 30 days</div>'+
+    (groups.length?groups.map(function(x){return '<div class="ph-row"><span class="ph-kind '+x.kind+'">'+PH_KIND[x.kind]+'</span><div><div class="ph-msg">'+phEsc(msgOf(x))+'</div><div class="ph-meta">'+phEsc(x.planner)+' · '+phEsc(Object.keys(x.versions).join(', '))+' · last '+phAgo(x.last)+(x.first!==x.last?' · first '+phAgo(x.first):'')+'</div></div><div class="ph-n">'+x.n+'<small>time'+(x.n>1?'s':'')+'</small></div></div>';}).join(''):'<div class="ki-card" style="color:var(--muted)">Nothing reported.</div>');
 }
 
 // ===== DARK MODE =====
