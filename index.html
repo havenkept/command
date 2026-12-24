@@ -405,6 +405,7 @@ input[type=date],input[type=month],select{max-width:100%;min-width:0;}
 .em-p-brow{background:var(--heather-light);color:var(--plum);}
 .em-p-buy{background:var(--sage-light);color:var(--sage-dark);}
 .em-p-off{background:var(--ivory-dark);color:var(--muted);}
+.em-p-sender{background:var(--sage-light);color:var(--sage-dark);}
 .em-tl{position:relative;padding-left:26px;}
 .em-tl:before{content:"";position:absolute;left:9px;top:8px;bottom:8px;width:2px;background:var(--border);}
 .em-step{position:relative;border:1px solid var(--border);border-radius:10px;background:var(--warm-white);margin-bottom:10px;}
@@ -7364,6 +7365,8 @@ function emName(s){return (EM_SEQ[s]&&EM_SEQ[s].name)||s;}
 function emIsTest(r){var e=String(r.email||'').toLowerCase();return /@havenkept\.com$|^havenkept@gmail\.com$|baileyschmidt|\+test|test@|\.test$|@example\.com$/.test(e)||!!(r.meta&&r.meta.is_test);}
 function emDays(min){var d=Math.round((min||0)/1440);return d===0?'Right away':'Day '+d;}
 function emDate(v){if(!v)return '';var d=new Date(v);return d.toLocaleDateString(undefined,{month:'short',day:'numeric'});}
+/* Bailey 23 Dec 2026: steps that Sender.net sends are stored here switched off (so Resend never doubles them). Show them as 'via Sender', not 'off'. */
+function emViaSender(s){return !!s&&!s.active&&/sent by Sender\.net/i.test(s.html||'');}
 function emSteps(seq){return EM.steps.filter(function(s){return s.sequence===seq;}).sort(function(a,b){return a.step-b.step;});}
 function emReal(){return EM.queue.filter(function(r){return EM.showTests||!emIsTest(r);});}
 
@@ -7503,8 +7506,8 @@ function emMapGeneric(kind){
       var op=sent.filter(function(r){return r.resend_id&&EM.opens[r.resend_id];}).length,cl=sent.filter(function(r){return r.resend_id&&EM.clicks[r.resend_id];}).length;
       var here=at[s.step]||[];
       var dots=here.map(function(x){var ti=emTemp(x.r);return '<span class="em-mwho" title="'+esc(x.e)+' · gets it '+emDate(x.r.send_at)+'"><span class="em-mdot" style="background:'+(ti>=0?EM_TC[ti]:'#bbb')+'"></span>'+esc(x.e.split('@')[0])+'</span>';}).join('');
-      return '<button class="em-mbox'+(s.active?'':' draft')+'" style="border-left-color:'+col+'" onclick="emMapEditSeq(\''+seq+'\','+s.step+')">'
-        +'<div class="em-mtop"><span class="em-mday">'+emDays(s.delay_minutes)+'</span>'+(s.active?'<span class="em-mlive">Live</span>':'<span class="em-mdraft">Draft</span>')+'</div>'
+      return '<button class="em-mbox'+(s.active||emViaSender(s)?'':' draft')+'" style="border-left-color:'+col+'" onclick="emMapEditSeq(\''+seq+'\','+s.step+')">'
+        +'<div class="em-mtop"><span class="em-mday">'+emDays(s.delay_minutes)+'</span>'+(s.active||emViaSender(s)?'<span class="em-mlive">'+(emViaSender(s)?'Sender':'Live')+'</span>':'<span class="em-mdraft">Draft</span>')+'</div>'
         +'<div class="em-msubj">'+esc(s.subject)+'</div>'
         +'<div class="em-mstats"><span>⏳ '+here.length+' next</span><span>📬 '+sent.length+' got it</span><span>🔗 '+emPct(cl,op)+' click-to-open</span></div>'
         +(dots?'<div class="em-mdots">'+dots+'</div>':'')+'</button>';
@@ -7534,8 +7537,8 @@ function emMapPane(){
     var here=at[s.step]||[];
     var dots=here.map(function(x){var ti=emTemp(x.r);return '<span class="em-mwho" title="'+esc(x.e)+' · gets it '+emDate(x.r.send_at)+'"><span class="em-mdot" style="background:'+(ti>=0?EM_TC[ti]:'#bbb')+'"></span>'+esc(x.e.split('@')[0])+'</span>';}).join('');
     var rule=s.send_if&&!/^path_\d+$/.test(s.send_if)?'<div class="em-mrule">'+esc(EM_IF[s.send_if]||s.send_if)+'</div>':'';
-    return '<button class="em-mbox '+lane(s)+(s.active?'':' draft')+'" data-row="'+(!s.send_if?'start':s.delay_minutes<=1440?'day1':'col')+'" data-lane="'+lane(s)+'" onclick="emMapEdit('+s.step+')">'
-      +'<div class="em-mtop"><span class="em-mday">'+emDays(s.delay_minutes)+'</span>'+(s.active?'<span class="em-mlive">Live</span>':'<span class="em-mdraft">Draft</span>')+'</div>'
+    return '<button class="em-mbox '+lane(s)+(s.active||emViaSender(s)?'':' draft')+'" data-row="'+(!s.send_if?'start':s.delay_minutes<=1440?'day1':'col')+'" data-lane="'+lane(s)+'" onclick="emMapEdit('+s.step+')">'
+      +'<div class="em-mtop"><span class="em-mday">'+emDays(s.delay_minutes)+'</span>'+(s.active||emViaSender(s)?'<span class="em-mlive">'+(emViaSender(s)?'Sender':'Live')+'</span>':'<span class="em-mdraft">Draft</span>')+'</div>'
       +'<div class="em-msubj">'+esc(s.subject)+'</div>'+rule
       +'<div class="em-mstats"><span>⏳ '+here.length+' next</span><span>📬 '+sent.length+' got it</span><span>🔗 '+emPct(cl,op)+' click-to-open</span></div>'
       +(dots?'<div class="em-mdots">'+dots+'</div>':'')+'</button>';
@@ -7618,7 +7621,7 @@ function emResPane(seqs){
         T.inf+=inf;T.sent+=sent.length;T.op+=op;T.cl+=cl;T.un+=un;T.cu+=cu;T.rev+=rev;
         rows.forEach(function(r){var e=String(r.email).toLowerCase();if(seen[e])return;seen[e]=1;var ti=emTemp(r);if(ti>=0)temps[ti]++;});
         var k=seq+'|'+s.step,ctor=emPct(cl,op),cp=parseFloat(ctor);
-        var tag=(!s.active?'<span class="em-pill em-p-off">off</span>':'')+(s.send_if?'<span class="em-pill em-p-brow">'+esc(EM_IF[s.send_if]||s.send_if)+'</span>':'');
+        var tag=(emViaSender(s)?'<span class="em-pill em-p-sender">via Sender</span>':!s.active?'<span class="em-pill em-p-off">off</span>':'')+(s.send_if?'<span class="em-pill em-p-brow">'+esc(EM_IF[s.send_if]||s.send_if)+'</span>':'');
         body+='<tr class="em-click em-res-row" onclick="emResOpen(\''+k+'\')"><td>'+(si+1)+'. <span class="em-day2">'+emDays(s.delay_minutes)+'</span> '+esc(s.subject)+' '+tag+'</td>'
           +cells([inf||'—',sent.length,op,emPct(op,sent.length),cl,emPct(cl,sent.length),ctor,un,cu,'$'+emMoney(rev)],isNaN(cp)?'':cp>=12?' good':cp<5&&op?' low':'')+'<td data-label=""></td></tr>';
         if(EM.openRes===k)body+='<tr class="em-detail"><td colspan="12">'+emResPeople(s,rows.filter(function(r){return r.status==='sent'||r.status==='pending';}))+'</td></tr>';
@@ -7659,8 +7662,8 @@ function emSeqPane(seqs){
     var pend=rows.filter(function(r){return r.status==='pending';}).sort(function(a,b){return new Date(a.send_at)-new Date(b.send_at);});
     var uns=EM.events.filter(function(e){return e.sequence===s.sequence&&e.step===s.step&&(EM.showTests||!emIsTest(e));}).length;
     var st=emStepStats(s);
-    var meta=!s.active?'Off':(EM.open===s.step?'Editing':(sent?'Sent '+sent:'')+(pend.length?(sent?' · ':'')+'Next: '+emDate(pend[0].send_at):'')+(uns?' · '+uns+' left here':''));
-    h+='<div class="em-step'+(sent?' sent':'')+(s.active?'':' off')+'"><button class="em-srow" onclick="emToggle('+s.step+')"><span class="em-day">'+emDays(s.delay_minutes)+'</span><span class="em-subj">'+esc(s.subject)+(s.send_if?'<small style="display:block;font-weight:500;color:var(--muted);font-size:11.5px">'+esc(EM_IF[s.send_if]||s.send_if)+'</small>':'')+(st?'<small class="em-rate">'+st+'</small>':'')+'</span><span class="em-meta">'+esc(meta)+'</span></button>';
+    var meta=emViaSender(s)?'Sent by Sender':!s.active?'Off':(EM.open===s.step?'Editing':(sent?'Sent '+sent:'')+(pend.length?(sent?' · ':'')+'Next: '+emDate(pend[0].send_at):'')+(uns?' · '+uns+' left here':''));
+    h+='<div class="em-step'+(sent?' sent':'')+(s.active||emViaSender(s)?'':' off')+'"><button class="em-srow" onclick="emToggle('+s.step+')"><span class="em-day">'+emDays(s.delay_minutes)+'</span><span class="em-subj">'+esc(s.subject)+(s.send_if?'<small style="display:block;font-weight:500;color:var(--muted);font-size:11.5px">'+esc(EM_IF[s.send_if]||s.send_if)+'</small>':'')+(st?'<small class="em-rate">'+st+'</small>':'')+'</span><span class="em-meta">'+esc(meta)+'</span></button>';
     if(EM.open===s.step)h+=emEditor(s);
     h+='</div>';
   });
@@ -7694,7 +7697,7 @@ function emEditor(s){
   return '<div class="em-edit"><div>'
     +'<div class="form-field"><label>Subject</label><input type="text" id="em-f-subj" value="'+esc(s.subject)+'" oninput="emDirty()" onfocus="EM.focus=this"></div>'
     +'<div class="em-row2 form-field"><div><label>Send on day</label><input type="number" min="0" step="1" id="em-f-days" value="'+Math.round((s.delay_minutes||0)/1440)+'" oninput="emDirty()"></div>'
-    +'<div><label>Status</label><label class="em-toggle" style="margin-top:8px"><input type="checkbox" id="em-f-on" '+(s.active?'checked':'')+' onchange="emDirty()"> On</label></div></div>'
+    +'<div><label>Status</label><label class="em-toggle" style="margin-top:8px"><input type="checkbox" id="em-f-on" '+(s.active?'checked':'')+(emViaSender(s)?' disabled':'')+' onchange="emDirty()"> '+(emViaSender(s)?'Sent by Sender. Edit it in Sender.':'On')+'</label></div></div>'
     +'<div class="form-field"><label>Who gets it</label><select id="em-f-if" onchange="emDirty()">'+Object.keys(EM_IF).map(function(k){return '<option value="'+k+'"'+((s.send_if||'')===k?' selected':'')+'>'+esc(EM_IF[k])+'</option>';}).join('')+'</select><p class="em-note" style="margin-top:4px">Checked right before it sends. If it doesn\'t fit that person, they skip it. Anyone who has bought the $497 skips every email with a rule.</p></div>'
     +'<div class="form-field"><label>Email</label><textarea id="em-f-body" oninput="emDirty()" onfocus="EM.focus=this">'+esc(p.main)+'</textarea>'
     +'<div class="em-chips"><span style="font-size:11.5px;color:var(--muted)">Tap to insert:</span>'+emChips(s.sequence).map(function(k){return '<button type="button" class="em-chip" onclick="emInsert(\''+k+'\')">'+esc(EM_PH[k])+'</button>';}).join('')+'</div>'
